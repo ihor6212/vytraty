@@ -89,6 +89,10 @@
   .hbar i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--c); }
   .mcard .muted { padding-top: 6px; }
 
+  .copy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .copy button { background: var(--soft); font-weight: 600; font-size: 15px; }
+  .copy + p { margin: 12px 0 0; }
+
   nav { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   nav div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
   nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; font-size: 13px; color: var(--muted); }
@@ -125,6 +129,8 @@
 <main id="screen"></main>
 <button id="add" aria-label="Додати запис"></button>
 <nav aria-label="Розділи"><div id="tabs"></div></nav>
+
+<input id="file" type="file" hidden aria-label="Файл копії">
 
 <div id="sheet" hidden>
   <form id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle" novalidate>
@@ -461,9 +467,67 @@ function months() {
         el('div', 'muted', 'Записів: ' + m.count + saved(m)));
       b.onclick = () => { month = m.key; go('overview'); };
       return b;
-    })) : null
+    })) : null,
+    backupCard()
   ].filter(Boolean);
 }
+
+// 6. КОПІЯ ЗАПИСІВ У ФАЙЛ
+let backupNote = '';
+function backupCard() {
+  const make = el('button', '', 'Зберегти копію'), restore = el('button', '', 'Відновити');
+  make.disabled = !records.length;
+  if (!records.length) make.style.opacity = .5;
+  make.onclick = saveBackup;
+  restore.onclick = () => $('file').click();
+  const note = el('p', '', backupNote);
+  note.setAttribute('role', 'status');
+  const last = load('backupDate', '');
+  return el('div', 'card', el('h2', '', 'Копія записів'),
+    el('div', 'muted', last ? 'Остання копія: ' + niceDate(last) : 'Копії ще нема. Збережи файл, щоб не втратити записи.'),
+    el('div', 'copy', make, restore), backupNote ? note : null);
+}
+async function saveBackup() {
+  const name = 'vytraty-' + dayKey(new Date()) + '.json';
+  const file = new File([JSON.stringify({ app: 'vytraty', records }, null, 1)], name, { type: 'application/json' });
+  const share = /iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] });
+  if (share) {
+    // На айфоні відкриється меню, там треба вибрати «Зберегти у Файли»
+    try { await navigator.share({ files: [file] }); } catch { return; }
+  } else {
+    const link = el('a');
+    link.href = URL.createObjectURL(file);
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+  save('backupDate', dayKey(new Date()));
+  backupNote = 'Файл ' + name + (share ? ' передано.' : ' шукай у «Завантаженнях».');
+  render();
+}
+// Чи запис справжній, а не зіпсований
+const goodRecord = r => r && Number.isFinite(r.id) && ['expense', 'income'].includes(r.type) &&
+  Number.isInteger(r.cents) && r.cents > 0 && typeof r.category === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (r.currency === undefined || Object.hasOwn(CURRENCIES, r.currency));
+async function restoreBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'vytraty' || !data.records.every(goodRecord)) throw 0;
+    // Додаємо тільки ті записи, яких нема. Теперішні не чіпаємо
+    const have = new Set(records.map(r => r.id));
+    const fresh = data.records.filter(r => !have.has(r.id) && have.add(r.id));
+    const list = [...records, ...fresh];
+    if (!save('records', list)) backupNote = 'Не вдалося зберегти: нема доступу до пам’яті.';
+    else {
+      records = list;
+      backupNote = fresh.length ? 'Готово. Відновлено записів: ' + fresh.length : 'Усі записи з цього файлу вже є.';
+    }
+  } catch { backupNote = 'Це не файл копії або він пошкоджений. Твої записи не змінились.'; }
+  render();
+}
+$('file').onchange = () => { if ($('file').files[0]) restoreBackup($('file').files[0]); $('file').value = ''; };
 
 function render() {
   const view = { overview, list: operations, months }[tab]();
@@ -476,9 +540,9 @@ function render() {
     return b;
   }));
 }
-function go(id) { tab = id; render(); scrollTo(0, 0); }
+function go(id) { tab = id; backupNote = ''; render(); scrollTo(0, 0); }
 
-// 6. ДОДАТИ АБО ЗМІНИТИ ЗАПИС
+// 7. ДОДАТИ АБО ЗМІНИТИ ЗАПИС
 let type = 'expense', category = '', editing = null, formCurrency = 'PLN';
 function setType(value) {
   type = value;
@@ -552,7 +616,7 @@ $('form').onsubmit = e => {
   store([...records.filter(r => r.id !== record.id), record]);
 };
 
-// 7. КУРС ВАЛЮТ з Національного банку Польщі
+// 8. КУРС ВАЛЮТ з Національного банку Польщі
 async function updateRates() {
   try {
     const answer = await fetch('https://api.nbp.pl/api/exchangerates/tables/A?format=json');
