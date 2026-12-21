@@ -130,7 +130,8 @@
 <button id="add" aria-label="Додати запис"></button>
 <nav aria-label="Розділи"><div id="tabs"></div></nav>
 
-<input id="file" type="file" hidden aria-label="Файл копії">
+<!-- Тип файлу вказано, щоб телефон не просив камеру -->
+<input id="file" type="file" accept="application/json,application/octet-stream,text/plain" hidden aria-label="Файл копії">
 
 <div id="sheet" hidden>
   <form id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle" novalidate>
