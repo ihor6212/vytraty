@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Витрати">
+<title>Мої витрати</title>
+<style>
+  /* Кольори програми. Зміни їх тут, і зміниться все */
+  :root {
+    --bg: #f3f5f2; --card: #ffffff; --text: #1b2420; --muted: #5f6b65;
+    --line: #d9dfda; --accent: #1f6f54; --minus: #b3402f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131816; --card: #1d2421; --text: #e9efeb; --muted: #9aa8a1;
+      --line: #323c37; --accent: #58b892; --minus: #ef8a78;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, sans-serif;
+  }
+  main {
+    max-width: 480px; margin: 0 auto;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  section { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  button, input, select { font: inherit; color: inherit; min-height: 48px; }
+  button { cursor: pointer; border: 0; border-radius: 10px; background: transparent; }
+  input, select {
+    width: 100%; padding: 0 12px; margin-top: 4px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  }
+  label { display: block; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  label input, label select { color: var(--text); font-size: 16px; }
+  .month { display: flex; align-items: center; justify-content: space-between; }
+  .month button { width: 48px; font-size: 24px; }
+  .month strong { font-size: 18px; }
+  .balance { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+  .plus { color: var(--accent); }
+  .minus { color: var(--minus); }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .types button { border: 1px solid var(--line); }
+  .types button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; }
+  #amount { font-size: 26px; min-height: 60px; }
+  .save { width: 100%; margin-top: 16px; background: var(--accent); color: var(--card); font-weight: 700; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li button { width: 44px; color: var(--muted); font-size: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <div class="month">
+      <button id="prev" aria-label="Попередній місяць">‹</button>
+      <strong id="monthName"></strong>
+      <button id="next" aria-label="Наступний місяць">›</button>
+    </div>
+    <div class="muted">Залишилось</div>
+    <div class="balance" id="balance"></div>
+    <div id="foreign"></div>
+    <div class="row"><span>Заробив</span><span class="plus" id="income"></span></div>
+    <div class="row"><span>Витратив</span><span class="minus" id="expense"></span></div>
+    <p class="muted" id="rateInfo"></p>
+  </section>
+
+  <section>
+    <form id="form">
+      <div class="types">
+        <button type="button" data-type="expense">Витрата</button>
+        <button type="button" data-type="income">Дохід</button>
+      </div>
+      <label>Сума, zł
+        <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </label>
+      <label>Категорія <select id="category"></select></label>
+      <label>Дата <input id="date" type="date" required></label>
+      <label>Нотатка, якщо треба <input id="note" maxlength="80" autocomplete="off"></label>
+      <button class="save">Зберегти</button>
+      <p class="minus" id="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section>
+    <strong>Записи за місяць</strong>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<script>
+// 1. НАЛАШТУВАННЯ. Тут можна додати свої категорії
+const CATEGORIES = {
+  expense: ['Їжа', 'Транспорт', 'Житло', 'Зв’язок', 'Здоров’я', 'Одяг', 'Розваги', 'Інше'],
+  income: ['Зарплата', 'Підробіток', 'Подарунок', 'Інше']
+};
+
+const $ = id => document.getElementById(id);
+
+// 2. ПАМ'ЯТЬ ТЕЛЕФОНУ. Читаємо і записуємо дані
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { return false; }
+}
+
+let records = load('records', []);  // усі записи
+let rates = load('rates', null);    // останній відомий курс
+let type = 'expense';               // що зараз вводимо
+let month = new Date();             // який місяць показуємо
+month.setDate(1);
+
+// 3. ДОПОМІЖНІ ФУНКЦІЇ
+const pad = n => String(n).padStart(2, '0');
+const monthKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+const today = () => monthKey(new Date()) + '-' + pad(new Date().getDate());
+
+// Гроші зберігаємо в грошах (1 zł = 100), щоб не було помилок округлення
+const money = (cents, currency) =>
+  new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+    .format(cents / 100);
+
+function parseAmount(text) {
+  const clean = text.replace(/\s/g, '').replace(',', '.');
+  return /^\d{1,9}(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : 0;
+}
+
+// 4. МАЛЮЄМО ЕКРАН
+function setType(newType) {
+  type = newType;
+  document.querySelectorAll('[data-type]').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.type === type));
+  $('category').replaceChildren(...CATEGORIES[type].map(name => new Option(name)));
+}
+
+function render() {
+  const shown = records
+    .filter(r => r.date.startsWith(monthKey(month)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const sum = t => shown.filter(r => r.type === t).reduce((s, r) => s + r.cents, 0);
+  const left = sum('income') - sum('expense');
+
+  $('monthName').textContent = month.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+  $('income').textContent = money(sum('income'), 'PLN');
+  $('expense').textContent = money(sum('expense'), 'PLN');
+  $('balance').textContent = money(left, 'PLN');
+
+  if (rates) {
+    $('foreign').textContent = money(left / rates.USD, 'USD') + '  ·  ' + money(left / rates.EUR, 'EUR');
+    $('rateInfo').textContent = `Курс NBP за ${rates.date}: $1 = ${rates.USD} zł, €1 = ${rates.EUR} zł`;
+  } else {
+    $('foreign').textContent = '';
+    $('rateInfo').textContent = 'Курсу ще нема. Підключи інтернет і відкрий програму знову.';
+  }
+
+  $('list').replaceChildren(...shown.map(r => {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    const small = document.createElement('div');
+    const amount = document.createElement('span');
+    const del = document.createElement('button');
+    info.textContent = r.category;
+    small.className = 'muted';
+    small.textContent = r.date.split('-').reverse().join('.') + (r.note ? ' · ' + r.note : '');
+    info.append(small);
+    amount.className = r.type === 'income' ? 'plus' : 'minus';
+    amount.textContent = (r.type === 'income' ? '+' : '−') + money(r.cents, 'PLN');
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Видалити запис');
+    del.onclick = () => {
+      if (!confirm('Видалити цей запис?')) return;
+      records = records.filter(x => x.id !== r.id);
+      save('records', records);
+      render();
+    };
+    li.append(info, amount, del);
+    return li;
+  }));
+  if (!shown.length) {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'Поки порожньо. Додай перший запис вище.';
+    $('list').append(li);
+  }
+}
+
+// 5. КУРС ВАЛЮТ з Національного банку Польщі
+async function updateRates() {
+  try {
+    const answer = await fetch('https://api.nbp.pl/api/exchangerates/tables/A?format=json');
+    if (!answer.ok) return;
+    const [table] = await answer.json();
+    const find = code => table.rates.find(r => r.code === code).mid;
+    rates = { USD: find('USD'), EUR: find('EUR'), date: table.effectiveDate };
+    save('rates', rates);
+    render();
+  } catch { /* нема інтернету: лишається старий курс */ }
+}
+
+// 6. КНОПКИ
+document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => setType(b.dataset.type));
+$('prev').onclick = () => { month.setMonth(month.getMonth() - 1); render(); };
+$('next').onclick = () => { month.setMonth(month.getMonth() + 1); render(); };
+
+$('form').onsubmit = event => {
+  event.preventDefault();
+  const cents = parseAmount($('amount').value);
+  if (!cents) { $('error').textContent = 'Введи суму, наприклад 25,50'; return; }
+  records.push({
+    id: Date.now(), type, cents,
+    category: $('category').value, date: $('date').value, note: $('note').value.trim()
+  });
+  $('error').textContent = save('records', records)
+    ? '' : 'Не вдалося зберегти: браузер не дає доступу до пам’яті.';
+  const [y, m] = $('date').value.split('-').map(Number);
+  month = new Date(y, m - 1, 1);
+  $('amount').value = '';
+  $('note').value = '';
+  render();
+};
+
+// 7. СТАРТ
+$('date').value = today();
+setType('expense');
+render();
+updateRates();
+</script>
+</body>
+</html>
