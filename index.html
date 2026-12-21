@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Витрати">
@@ -213,7 +213,7 @@ const niceDate = d => d.split('-').reverse().join('.');
 const rate = n => n.toFixed(2).replace('.', ',');
 // Гроші рахуємо в грошах (1 zł = 100), щоб не було помилок округлення
 const money = (cents, currency = main) =>
-  new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(cents / 100).replace('-', '−');
+  new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(cents / 100 || 0).replace('-', '−');
 // Розуміє і «25,50», і «120+45»
 function parseAmount(text) {
   const parts = text.replace(/\s/g, '').replace(/,/g, '.').split('+').filter(Boolean);
@@ -245,7 +245,11 @@ function sample() {
   }));
   return out;
 }
-let records = PREVIEW ? sample() : load('records', []);
+function readRecords() {
+  const list = load('records', []);
+  return Array.isArray(list) ? list : [];
+}
+let records = PREVIEW ? sample() : readRecords();
 let rates = PREVIEW ? { USD: 4.05, EUR: 4.4, UAH: 0.09, date: '', sample: true } : load('rates', null);
 let main = load('main', 'PLN');      // основна валюта
 let choosing = false;                // чи відкритий вибір валюти
@@ -254,10 +258,15 @@ let tab = 'overview', month = monthKey(new Date()), picked = month, filter = '',
 // 4. ПІДРАХУНКИ
 // Курси зберігаємо у злотих: скільки злотих коштує одиниця валюти
 const price = code => code === 'PLN' ? 1 : rates && rates[code];
+// Якщо курсу ще нема, поки що рахуємо у злотих
+function pickMain() {
+  const wanted = load('main', main);
+  main = Object.hasOwn(CURRENCIES, wanted) && price(wanted) ? wanted : 'PLN';
+}
 const convert = (cents, from, to) => from === to ? cents : Math.round(cents * price(from) / price(to));
 // Кожен запис пам'ятає свою валюту. Старі записи без валюти це злоті
 const currencyOf = r => r.currency || 'PLN';
-const value = r => convert(r.cents, currencyOf(r), main);
+const value = r => price(currencyOf(r)) ? convert(r.cents, currencyOf(r), main) : 0;
 function totals(list) {
   const sum = type => list.filter(r => r.type === type).reduce((s, r) => s + value(r), 0);
   const income = sum('income'), expense = sum('expense');
@@ -266,6 +275,7 @@ function totals(list) {
 const ofMonth = key => records.filter(r => r.date.startsWith(key));
 const signed = r => {
   const sign = r.type === 'income' ? '+' : '−', own = currencyOf(r);
+  if (!price(own)) return el('span', 'sign num', sign + money(r.cents, own));
   const box = el('span', 'sign num', sign + money(value(r)), own !== main ? el('small', '', sign + money(r.cents, own)) : null);
   box.style.textAlign = 'right';
   return box;
@@ -517,6 +527,7 @@ async function restoreBackup(file) {
     const data = JSON.parse(await file.text());
     if (data.app !== 'vytraty' || !data.records.every(goodRecord)) throw 0;
     // Додаємо тільки ті записи, яких нема. Теперішні не чіпаємо
+    if (!PREVIEW) records = readRecords();
     const have = new Set(records.map(r => r.id));
     const fresh = data.records.filter(r => !have.has(r.id) && have.add(r.id));
     const list = [...records, ...fresh];
@@ -532,6 +543,8 @@ $('file').onchange = () => { if ($('file').files[0]) restoreBackup($('file').fil
 
 function render() {
   const view = { overview, list: operations, months }[tab]();
+  const lost = records.filter(r => !price(currencyOf(r))).length;
+  if (lost) view.unshift(el('div', 'card', `Нема курсу валют, тому в підсумок не враховано записів: ${lost}. Підключи інтернет.`));
   if (PREVIEW) view.unshift(el('div', 'muted note', 'Це проба: записи вигадані й не зберігаються'));
   $('screen').replaceChildren(...view);
   $('tabs').replaceChildren(...TABS.map(([id, name]) => {
@@ -581,11 +594,21 @@ function openForm(record) {
   $('del').textContent = 'Видалити';
   hint();
   $('sheet').hidden = false;
+  if (history.state !== 'form') history.pushState('form', '');
   document.body.classList.add('locked');
   if (!editing) $('amount').focus();
 }
-function closeForm() { $('sheet').hidden = true; document.body.classList.remove('locked'); }
-function store(list) {
+function hideForm() { $('sheet').hidden = true; document.body.classList.remove('locked'); }
+// Кнопка «Назад» на телефоні закриває введення, а не всю програму
+function closeForm() {
+  if ($('sheet').hidden) return;
+  hideForm();
+  if (history.state === 'form') history.back();
+}
+window.onpopstate = () => { if (history.state === 'form') history.back(); else hideForm(); };
+// change отримує найсвіжіші записи: програма може бути відкрита ще й в іншому вікні
+function store(change) {
+  const list = change(PREVIEW ? records : readRecords());
   if (!save('records', list)) { $('error').textContent = 'Не вдалося зберегти: нема доступу до пам’яті.'; return; }
   records = list;
   closeForm();
@@ -604,7 +627,7 @@ $('plus').onclick = () => {
 };
 $('del').onclick = () => {
   if ($('del').textContent === 'Видалити') { $('del').textContent = 'Точно видалити?'; return; }
-  store(records.filter(r => r.id !== editing.id));
+  store(list => list.filter(r => r.id !== editing.id));
 };
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -614,7 +637,7 @@ $('form').onsubmit = e => {
   if (!date) { $('error').textContent = 'Вибери дату'; return; }
   const record = { id: editing ? editing.id : Date.now(), type, cents, currency: formCurrency, category, date, note: $('note').value.trim() };
   month = date.slice(0, 7);
-  store([...records.filter(r => r.id !== record.id), record]);
+  store(list => [...list.filter(r => r.id !== record.id), record]);
 };
 
 // 8. КУРС ВАЛЮТ з Національного банку Польщі
@@ -626,10 +649,18 @@ async function updateRates() {
     const find = code => table.rates.find(r => r.code === code).mid;
     rates = { USD: find('USD'), EUR: find('EUR'), UAH: find('UAH'), date: table.effectiveDate };
     save('rates', rates);
+    pickMain();
     render();
   } catch { /* нема інтернету: лишається старий курс */ }
 }
 
+// Повернувся до програми: беремо свіжі записи й курс
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (!PREVIEW) { records = readRecords(); render(); }
+  updateRates();
+});
+pickMain();
 render();
 updateRates();
 </script>
