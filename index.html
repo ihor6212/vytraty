@@ -10,13 +10,14 @@
 <style>
   /* Кольори програми. Зміни їх тут, і зміниться все */
   :root {
-    --bg: #f3f5f2; --card: #ffffff; --text: #1b2420; --muted: #5f6b65;
-    --line: #d9dfda; --accent: #1f6f54; --minus: #b3402f;
+    color-scheme: light dark;
+    --bg: #f1f2f4; --card: #ffffff; --text: #262b31; --muted: #646c76;
+    --line: #e0e3e7; --accent: #4b5b6b; --soft: #e6eaee; --plus: #47725f; --minus: #985a50;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #131816; --card: #1d2421; --text: #e9efeb; --muted: #9aa8a1;
-      --line: #323c37; --accent: #58b892; --minus: #ef8a78;
+      --bg: #15181b; --card: #1e2226; --text: #e6e9ec; --muted: #9aa3ad;
+      --line: #30363c; --accent: #a9b8c6; --soft: #2d353d; --plus: #8fb8a5; --minus: #d19f96;
     }
   }
   * { box-sizing: border-box; }
@@ -29,25 +30,36 @@
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
   }
   section { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  button, input, select { font: inherit; color: inherit; min-height: 48px; }
+  button, input { font: inherit; color: inherit; min-height: 48px; }
   button { cursor: pointer; border: 0; border-radius: 10px; background: transparent; }
-  input, select {
+  input {
     width: 100%; padding: 0 12px; margin-top: 4px;
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
   }
   label { display: block; margin-top: 12px; color: var(--muted); font-size: 14px; }
-  label input, label select { color: var(--text); font-size: 16px; }
+  label input { color: var(--text); font-size: 16px; }
   .month { display: flex; align-items: center; justify-content: space-between; }
   .month button { width: 48px; font-size: 24px; }
   .month strong { font-size: 18px; }
   .balance { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .muted { color: var(--muted); font-size: 14px; }
   .row { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
-  .plus { color: var(--accent); }
+  .plus { color: var(--plus); }
   .minus { color: var(--minus); }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .types button { border: 1px solid var(--line); }
-  .types button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; }
+  .types button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); font-weight: 600; }
+  .label { margin: 14px 0 6px; color: var(--muted); font-size: 14px; }
+  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cats button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-width: 0; min-height: 70px; padding: 8px 0; font-size: 12px; color: var(--muted);
+    border: 1px solid var(--line);
+  }
+  .cats button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--text); font-weight: 600; }
+  svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  li svg { color: var(--muted); }
+  @media (max-width: 350px) { li svg { display: none; } .cats { grid-template-columns: repeat(3, 1fr); } }
   #amount { font-size: 26px; min-height: 60px; }
   .save { width: 100%; margin-top: 16px; background: var(--accent); color: var(--card); font-weight: 700; }
   ul { list-style: none; margin: 0; padding: 0; }
@@ -70,7 +82,7 @@
     <div id="foreign"></div>
     <div class="row"><span>Заробив</span><span class="plus" id="income"></span></div>
     <div class="row"><span>Витратив</span><span class="minus" id="expense"></span></div>
-    <p class="muted" id="rateInfo"></p>
+    <p class="muted"><span id="rateDate"></span><br><span id="rateInfo"></span></p>
   </section>
 
   <section>
@@ -82,7 +94,8 @@
       <label>Сума, zł
         <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
       </label>
-      <label>Категорія <select id="category"></select></label>
+      <div class="label" id="catLabel">Категорія</div>
+      <div class="cats" id="cats" role="group" aria-labelledby="catLabel"></div>
       <label>Дата <input id="date" type="date" required></label>
       <label>Нотатка, якщо треба <input id="note" maxlength="80" autocomplete="off"></label>
       <button class="save">Зберегти</button>
@@ -103,6 +116,26 @@ const CATEGORIES = {
   income: ['Зарплата', 'Підробіток', 'Подарунок', 'Інше']
 };
 
+// Малюнки категорій. Якщо для твоєї категорії малюнка нема, буде той, що в «Інше»
+const ICONS = {
+  'Їжа': '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1-4 4-4 7v3h4"/>',
+  'Транспорт': '<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01"/>',
+  'Житло': '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',
+  'Зв’язок': '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  'Здоров’я': '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>',
+  'Одяг': '<path d="M9 4L3 7l2 4 2-1v10h10V10l2 1 2-4-6-3a3 3 0 0 1-6 0z"/>',
+  'Розваги': '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v10"/>',
+  'Зарплата': '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  'Підробіток': '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>',
+  'Подарунок': '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7s0-4 2.5-4S17 7 12 7"/>',
+  'Інше': '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>'
+};
+function icon(name) {
+  const box = document.createElement('template');
+  box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS['Інше']) + '</svg>';
+  return box.content.firstChild;
+}
+
 const $ = id => document.getElementById(id);
 
 // 2. ПАМ'ЯТЬ ТЕЛЕФОНУ. Читаємо і записуємо дані
@@ -118,6 +151,7 @@ function save(key, value) {
 let records = load('records', []);  // усі записи
 let rates = load('rates', null);    // останній відомий курс
 let type = 'expense';               // що зараз вводимо
+let category = '';                  // вибрана категорія
 let month = new Date();             // який місяць показуємо
 month.setDate(1);
 
@@ -131,6 +165,9 @@ const money = (cents, currency) =>
   new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
     .format(cents / 100);
 
+const niceDate = d => d.split('-').reverse().join('.');             // 2026-12-21 → 21.12.2026
+const rate = n => n.toFixed(2).replace('.', ',');                  // 4.0512 → 4,05
+
 function parseAmount(text) {
   const clean = text.replace(/\s/g, '').replace(',', '.');
   return /^\d{1,9}(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : 0;
@@ -141,7 +178,20 @@ function setType(newType) {
   type = newType;
   document.querySelectorAll('[data-type]').forEach(b =>
     b.setAttribute('aria-pressed', b.dataset.type === type));
-  $('category').replaceChildren(...CATEGORIES[type].map(name => new Option(name)));
+  setCategory('');
+}
+
+// Категорії показані одразу: торкнувся, і вибрано
+function setCategory(name) {
+  category = name;
+  $('cats').replaceChildren(...CATEGORIES[type].map(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', item === category);
+    b.append(icon(item), item);
+    b.onclick = () => { $('error').textContent = ''; setCategory(item); };
+    return b;
+  }));
 }
 
 function render() {
@@ -158,9 +208,11 @@ function render() {
 
   if (rates) {
     $('foreign').textContent = money(left / rates.USD, 'USD') + '  ·  ' + money(left / rates.EUR, 'EUR');
-    $('rateInfo').textContent = `Курс NBP за ${rates.date}: $1 = ${rates.USD} zł, €1 = ${rates.EUR} zł`;
+    $('rateDate').textContent = niceDate(rates.date);
+    $('rateInfo').textContent = `1 $ = ${rate(rates.USD)} zł  ·  1 € = ${rate(rates.EUR)} zł`;
   } else {
     $('foreign').textContent = '';
+    $('rateDate').textContent = '';
     $('rateInfo').textContent = 'Курсу ще нема. Підключи інтернет і відкрий програму знову.';
   }
 
@@ -172,7 +224,7 @@ function render() {
     const del = document.createElement('button');
     info.textContent = r.category;
     small.className = 'muted';
-    small.textContent = r.date.split('-').reverse().join('.') + (r.note ? ' · ' + r.note : '');
+    small.textContent = niceDate(r.date) + (r.note ? ' · ' + r.note : '');
     info.append(small);
     amount.className = r.type === 'income' ? 'plus' : 'minus';
     amount.textContent = (r.type === 'income' ? '+' : '−') + money(r.cents, 'PLN');
@@ -184,7 +236,7 @@ function render() {
       save('records', records);
       render();
     };
-    li.append(info, amount, del);
+    li.append(icon(r.category), info, amount, del);
     return li;
   }));
   if (!shown.length) {
@@ -217,9 +269,10 @@ $('form').onsubmit = event => {
   event.preventDefault();
   const cents = parseAmount($('amount').value);
   if (!cents) { $('error').textContent = 'Введи суму, наприклад 25,50'; return; }
+  if (!category) { $('error').textContent = 'Вибери категорію'; return; }
   records.push({
     id: Date.now(), type, cents,
-    category: $('category').value, date: $('date').value, note: $('note').value.trim()
+    category, date: $('date').value, note: $('note').value.trim()
   });
   $('error').textContent = save('records', records)
     ? '' : 'Не вдалося зберегти: браузер не дає доступу до пам’яті.';
@@ -227,6 +280,7 @@ $('form').onsubmit = event => {
   month = new Date(y, m - 1, 1);
   $('amount').value = '';
   $('note').value = '';
+  setCategory('');
   render();
 };
 
