@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="Витрати">
 <meta name="theme-color" content="#181b1e">
 <title>Мої витрати</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   /* Кольори програми. Зміни їх тут, і зміниться все */
   :root {
@@ -663,6 +666,9 @@ document.addEventListener('visibilitychange', () => {
 pickMain();
 render();
 updateRates();
+
+// Робота без інтернету, дивись файл sw.js
+if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
