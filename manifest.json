@@ -9,8 +9,8 @@
   "scope": "/vytraty/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#181b1e",
-  "theme_color": "#181b1e",
+  "background_color": "#15181a",
+  "theme_color": "#15181a",
   "categories": ["finance"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

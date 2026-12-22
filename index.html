@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Витрати">
-<meta name="theme-color" content="#181b1e">
+<meta name="theme-color" content="#15181a">
 <title>Мої витрати</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -15,133 +15,181 @@
   /* Кольори програми. Зміни їх тут, і зміниться все */
   :root {
     color-scheme: dark;
-    --bg: #181b1e; --card: #22262a; --soft: #2f353b; --line: #343a40;
-    --text: #e8eaec; --muted: #a0a8b0; --accent: #b4c1cd; --on-accent: #1b2025;
-    --plus: #52b08b; --minus: #b9664a;
+    --bg: #15181a; --card: #1c2023; --soft: #282d32; --line: rgba(232,234,236,.09);
+    --text: #e8eaec; --muted: #9aa3ab; --dim: #59626a; --accent: #b4c1cd; --on-accent: #1b2025;
+    --plus: #52b08b; --minus: #b9664a; --warn: #dc9a86;
+    --ease: cubic-bezier(.22, 1, .36, 1);
   }
+  /* Усі відступи кратні 4. Розміри тексту: 12, 14, 16, 20, 40. Товщина: 400 і 500 */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/24px system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   body.locked { overflow: hidden; }
-  /* Текст не виділяється, щоб Chrome не відкривав пошук. У полях вводу виділяти можна */
-  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input { -webkit-user-select: text; user-select: text; }
+  /* Ховає сусідні місяці за краєм екрана */
+  #pager { overflow-x: clip; min-height: 100vh; }
+  #pager.swipe { touch-action: pan-y; }
+  main { position: relative; max-width: 480px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 20px calc(160px + env(safe-area-inset-bottom)); }
+  main.moving { will-change: transform; }
+  .side { position: absolute; top: 0; left: 0; width: 100%; padding: inherit; pointer-events: none; }
+
   button, input { font: inherit; color: inherit; min-height: 48px; }
-  button { cursor: pointer; border: 0; border-radius: 12px; background: transparent; }
+  button { cursor: pointer; border: 0; border-radius: 12px; background: transparent; transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease); }
+  button:active { transform: scale(.98); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
-  svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  main { max-width: 480px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px calc(160px + env(safe-area-inset-bottom)); }
-  .card { background: var(--card); border-radius: 16px; padding: 18px 16px; margin-bottom: 12px; }
-  .muted { color: var(--muted); font-size: 14px; }
+  svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 500; margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 14px; line-height: 20px; }
   .num { font-variant-numeric: tabular-nums; }
-  .big { font-size: 38px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
-  .sign { font-weight: 600; white-space: nowrap; }
-  .key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--c); }
-  .note { text-align: center; padding: 4px 8px 14px; }
+  .note { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 12px; line-height: 16px; }
+  .note img { width: 40px; height: 40px; }
 
-  .month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-  .month button { width: 48px; font-size: 26px; color: var(--muted); }
-  .month strong { font-size: 18px; font-weight: 600; }
+  .card { padding: 24px 0; border-top: 1px solid var(--line); }
+  .card:first-child, .month + .card, .remind + .card, .note + .card { border-top: 0; padding-top: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
+  .sign { font-weight: 500; white-space: nowrap; }
+  .key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; background: var(--c, transparent); }
+  .big { font-size: 40px; line-height: 48px; font-weight: 500; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .big span { color: var(--muted); font-size: 20px; letter-spacing: 0; }
 
+  .month { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px; }
+  .month button { width: 48px; display: grid; place-items: center; color: var(--muted); }
+  .month strong { font-weight: 500; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .badge { padding: 3px 10px; border-radius: 8px; background: var(--soft); color: var(--text); font-size: 13px; white-space: nowrap; }
-  .rates { padding: 10px 16px; font-size: 14px; }
-  .rates .top > :last-child { text-align: right; }
-  .pick { min-height: 44px; margin: -4px 0 -8px -10px; padding: 0 10px; font-weight: 600; }
-  .choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-  .choice button { min-height: 44px; border: 1px solid var(--line); font-size: 17px; }
-  .choice button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); font-weight: 600; }
-  .meter { height: 10px; margin: 10px 0 8px; border-radius: 5px; background: var(--soft); overflow: hidden; }
+
+  /* Стрічка днів: кожна риска це день, висота це скільки витрачено */
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 4px; height: 64px; margin-top: 24px; }
+  .days i { min-height: 4px; border-radius: 2px; background: var(--c, var(--soft)); }
+  .days .paid { --c: var(--muted); }
+  .days .today { --c: var(--accent); box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--accent); }
+  /* Розріз зверху: насправді цей день ще вищий */
+  .days .cut { background: linear-gradient(var(--c) 12px, transparent 12px 15px, var(--c) 15px); }
+  .scale { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--muted); }
+
+  .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+  .pairs .key { display: block; color: var(--muted); font-size: 14px; line-height: 20px; }
+  .pairs b { font-weight: 500; }
+  .meter { height: 8px; margin: 16px 0 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
   .meter i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--minus); }
-  .facts .row { align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
-  .facts .row:first-of-type { border-top: 0; padding-top: 0; }
-  .facts .row:last-child { padding-bottom: 0; }
-  .facts .row > :last-child { text-align: right; }
-  .facts small { display: block; color: var(--muted); font-size: 13px; }
+  .goal i { background: var(--accent); }
 
-  .cat { display: grid; grid-template-columns: 24px 1fr auto; gap: 4px 12px; align-items: center; padding: 9px 0; }
+  .rates { padding: 16px 0; font-size: 14px; line-height: 20px; }
+  .rates .top { align-items: flex-start; }
+  .rates .top > :last-child { text-align: right; }
+  .pick { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: 2px 0 -8px -12px; padding: 0 12px; font-weight: 500; }
+  .pick svg { width: 16px; height: 16px; }
+  .choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .choice button { min-height: 44px; background: var(--card); }
+  .choice button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+
+  .cat { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 12px; align-items: center; padding: 8px 0; }
   .cat svg, .item svg { color: var(--muted); }
-  .track { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--soft); }
-  .track i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .track { grid-column: 2 / 4; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--card); }
+  .track i { display: block; height: 100%; border-radius: 2px; background: var(--dim); }
+  .cat:nth-of-type(1) .track i { background: var(--accent); }
 
-  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 12px; padding: 4px; background: var(--card); border-radius: 14px; }
-  .kinds button { min-height: 44px; border-radius: 10px; font-size: 15px; color: var(--muted); }
-  .kinds button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 600; }
-  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 12px; padding: 2px 16px; scrollbar-width: none; }
+  .facts .row { align-items: baseline; padding: 8px 0; }
+  .facts .row > :last-child { text-align: right; }
+  .facts small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+
+  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 4px 0 12px; padding: 4px; background: var(--card); border-radius: 12px; }
+  .kinds button { min-height: 44px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+  .kinds button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 500; }
+  .chips { display: flex; gap: 4px; overflow-x: auto; margin: 0 -20px 8px; padding: 0 20px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
-  .chips button { display: flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; color: var(--muted); border: 1px solid var(--line); }
-  .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--text); font-weight: 600; }
-  .chips svg { width: 20px; height: 20px; }
+  .chips button { display: flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+  .chips button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 500; }
+  .chips + .card { border-top: 0; padding: 8px 0 16px; }
 
-  .day { padding: 14px 0 4px; color: var(--muted); font-size: 14px; }
-  .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 0; text-align: left; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .day { padding: 20px 0 4px; color: var(--muted); font-size: 14px; line-height: 20px; }
+  .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 4px 0; text-align: left; border-radius: 0; }
+  .item:active { transform: none; background: var(--card); }
   .item > span:nth-of-type(1) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .item small { display: block; color: var(--muted); font-size: 14px; }
+  .item small { display: block; color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 400; }
 
-  .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 0 -4px; }
-  .bars button { padding: 8px 0 6px; font-size: 13px; color: var(--muted); }
-  .bars button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
-  .pair { display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 130px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
-  .pair i { width: 13px; border-radius: 4px 4px 0 0; background: var(--c); }
-  .picked { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .bars button { padding: 8px 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .bars button[aria-pressed="true"] { background: var(--card); color: var(--text); }
+  .bars button[aria-pressed="false"] i { opacity: .4; }
+  .pair { display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 128px; margin-bottom: 8px; }
+  .pair i { width: 12px; border-radius: 4px 4px 0 0; background: var(--c); transition: opacity 150ms var(--ease); }
+  .picked { margin-top: 16px; }
+  .picked > .muted { margin-bottom: 4px; }
 
-  .mcard { display: block; width: 100%; padding: 14px 0; text-align: left; border-radius: 0; border-top: 1px solid var(--line); }
-  .mcard:first-of-type { border-top: 0; padding-top: 4px; }
-  .mcard:last-child { padding-bottom: 0; }
-  .mcard .row { padding: 0 0 6px; }
-  .mcard .row strong { font-weight: 600; }
-  .hbar { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; padding: 3px 0; font-size: 14px; }
-  .hbar i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--c); }
-  .mcard .muted { padding-top: 6px; }
+  /* Усі місяці: перша колонка для сум, друга для смужок, спільні для всього списку */
+  .all { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; }
+  .all > *, .mcard > * { grid-column: 1 / -1; }
+  .mcard { display: grid; grid-template-columns: 104px 1fr; grid-template-columns: subgrid; align-items: center; padding: 16px 0; text-align: left; border-radius: 0; }
+  .mcard:active { transform: none; background: var(--card); }
+  .mcard .row { padding: 0 0 4px; }
+  .mcard .row strong { font-weight: 500; }
+  .hbar { display: contents; font-size: 14px; line-height: 20px; color: var(--muted); }
+  .hbar span { text-align: right; }
+  .hbar i { height: 8px; border-radius: 0 4px 4px 0; background: var(--c); }
+  .mcard .muted { padding-top: 4px; }
 
-  .copy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
-  .copy button { background: var(--soft); font-weight: 600; font-size: 15px; }
+  .copy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .copy button { background: var(--soft); font-weight: 500; font-size: 14px; }
   .copy + p { margin: 12px 0 0; }
 
-  nav { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  nav div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
-  nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; font-size: 13px; color: var(--muted); }
-  nav button[aria-current="page"] { color: var(--text); font-weight: 600; }
-  #add { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); right: max(16px, calc(50% - 224px)); width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
-  #add svg { width: 28px; height: 28px; stroke-width: 2; }
+  nav { position: fixed; inset: auto 0 0; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+  nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  nav button[aria-current="page"] { color: var(--text); font-weight: 500; }
+  #add { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); right: max(20px, calc(50% - 220px)); width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+  #add svg { width: 24px; height: 24px; }
 
-  #sheet { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.6); }
-  #sheet[hidden] { display: none; }
-  form { width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .sheet { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.6); }
+  form { width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); animation: rise 300ms var(--ease); }
+  @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
   .head { display: flex; justify-content: space-between; align-items: center; }
   .head h2 { margin: 0; }
-  .head button { width: 48px; margin-right: -12px; font-size: 26px; color: var(--muted); }
-  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
-  .types button, .cats button { border: 1px solid var(--line); }
-  .types button[aria-pressed="true"], .cats button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--text); font-weight: 600; }
-  .sum { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--accent); }
-  .sum input { flex: 1; min-width: 0; min-height: 60px; border: 0; padding: 0; background: transparent; font-size: 34px; font-weight: 600; outline: 0; }
+  .head button { width: 48px; margin-right: -14px; display: grid; place-items: center; color: var(--muted); }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0 12px; padding: 4px; background: var(--bg); border-radius: 12px; }
+  .types button { min-height: 44px; border-radius: 8px; color: var(--muted); }
+  .types button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 500; }
+  .sum { display: flex; align-items: center; gap: 12px; }
+  .sum input { flex: 1; min-width: 0; min-height: 56px; border: 0; padding: 0; background: transparent; font-size: 40px; line-height: 48px; font-weight: 500; letter-spacing: -.02em; outline: 0; caret-color: var(--accent); }
+  .sum input::placeholder { color: var(--dim); }
   .sum span { color: var(--muted); font-size: 20px; }
-  .sum button { width: 48px; background: var(--soft); font-size: 24px; }
-  #hint { min-height: 26px; padding-top: 4px; }
-  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 14px; }
-  .cats button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 68px; padding: 6px 0; font-size: 12px; color: var(--muted); }
+  .sum button { width: 48px; display: grid; place-items: center; background: var(--soft); }
+  #hint { min-height: 20px; }
+  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 12px 0; }
+  .cats button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 68px; padding: 8px 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .cats button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 500; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .two input { width: 100%; min-width: 0; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
-  .save { width: 100%; margin-top: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
-  .del { width: 100%; margin-top: 4px; color: #dc9a86; }
-  #error { color: #dc9a86; margin: 10px 0 0; font-size: 14px; }
-  #error:empty { display: none; }
-  @media (max-width: 350px) { .cats { grid-template-columns: repeat(3, 1fr); } }
+  .two input { width: 100%; min-width: 0; padding: 0 12px; background: var(--bg); border: 0; border-radius: 12px; }
+  .save { width: 100%; margin-top: 12px; background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  .del { width: 100%; margin-top: 4px; color: var(--warn); }
+  .error { color: var(--warn); margin: 12px 0 0; font-size: 14px; line-height: 20px; }
+  .error:empty { display: none; }
+  .field { width: 100%; padding: 0 12px; margin: 4px 0 12px; background: var(--bg); border: 0; border-radius: 12px; }
+  /* Перемикач «Повторювати щомісяця» */
+  .switch { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 4px; padding: 0; border-radius: 8px; }
+  .switch i { position: relative; width: 44px; height: 24px; border-radius: 12px; background: var(--soft); transition: background-color 150ms var(--ease); }
+  .switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 8px; background: var(--muted); transition: transform 150ms var(--ease), background-color 150ms var(--ease); }
+  .switch[aria-checked="true"] i { background: var(--accent); }
+  .switch[aria-checked="true"] i::after { transform: translateX(20px); background: var(--on-accent); }
+  .top h2 { margin: 0; }
+  .top + .muted, .top + .item { margin-top: 12px; }
+  .muted + .item { margin-top: 8px; }
+  .link { min-height: 44px; margin: -10px -12px -10px 0; padding: 0 12px; font-size: 14px; color: var(--muted); }
+  .remind { margin: 8px 0 16px; padding: 16px; border-radius: 16px; background: var(--card); }
+  @media (max-width: 350px) { .cats { grid-template-columns: repeat(3, 1fr); } .big { font-size: 32px; } }
+  @media (prefers-reduced-motion: reduce) { form { animation: none; } button { transition: none; } }
 </style>
 </head>
 <body>
-<main id="screen"></main>
+<div id="pager"><main id="screen"></main></div>
 <button id="add" aria-label="Додати запис"></button>
 <nav aria-label="Розділи"><div id="tabs"></div></nav>
 
 <!-- Тип файлу вказано, щоб телефон не просив камеру -->
 <input id="file" type="file" accept="application/json,application/octet-stream,text/plain" hidden aria-label="Файл копії">
 
-<div id="sheet" hidden>
+<div id="sheet" class="sheet" hidden>
   <form id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle" novalidate>
-    <div class="head"><h2 id="formTitle"></h2><button type="button" id="close" aria-label="Закрити">×</button></div>
+    <div class="head"><h2 id="formTitle"></h2><button type="button" id="close" aria-label="Закрити"></button></div>
     <div class="types">
       <button type="button" data-type="expense">Витрата</button>
       <button type="button" data-type="income">Дохід</button>
@@ -149,7 +197,7 @@
     <div class="sum">
       <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сума">
       <span id="currency"></span>
-      <button type="button" id="plus" aria-label="Додати ще одну суму">+</button>
+      <button type="button" id="plus" aria-label="Додати ще одну суму"></button>
     </div>
     <div class="muted num" id="hint"></div>
     <div class="cats" id="cats" role="group" aria-label="Категорія"></div>
@@ -157,9 +205,26 @@
       <input id="date" type="date" aria-label="Дата">
       <input id="note" maxlength="80" autocomplete="off" placeholder="Нотатка" aria-label="Нотатка">
     </div>
-    <p id="error" role="alert"></p>
+    <button type="button" class="switch" id="repeat" role="switch" aria-checked="false"><span>Повторювати щомісяця</span><i></i></button>
+    <p id="error" class="error" role="alert"></p>
     <button class="save">Зберегти</button>
     <button type="button" class="del" id="del">Видалити</button>
+  </form>
+</div>
+
+<div id="goalSheet" class="sheet" hidden>
+  <form id="goalForm" role="dialog" aria-modal="true" aria-labelledby="goalTitle" novalidate>
+    <div class="head"><h2 id="goalTitle"></h2><button type="button" id="goalClose" aria-label="Закрити"></button></div>
+    <div class="types" id="goalWays">
+      <button type="button" data-way="put">Відкласти</button>
+      <button type="button" data-way="take">Забрати</button>
+    </div>
+    <input class="field" id="goalName" maxlength="40" autocomplete="off" placeholder="На що збираєш" aria-label="На що збираєш">
+    <div class="sum"><input id="goalAmount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сума"><span id="goalCurrency"></span></div>
+    <div class="muted" id="goalHint"></div>
+    <p id="goalError" class="error" role="alert"></p>
+    <button class="save">Зберегти</button>
+    <button type="button" class="del" id="goalDel">Видалити ціль</button>
   </form>
 </div>
 
@@ -169,29 +234,36 @@ const PREVIEW = false;
 
 // 1. НАЛАШТУВАННЯ. Тут можна додати свої категорії
 const CATEGORIES = {
-  expense: ['Їжа', 'Транспорт', 'Житло', 'Зв’язок', 'Здоров’я', 'Одяг', 'Розваги', 'Інше'],
+  expense: ['Продукти', 'Кафе', 'Транспорт', 'Житло', 'Підписки', 'Здоров’я', 'Догляд', 'Одяг', 'Техніка', 'Рідним', 'Подарунки', 'Інше'],
   income: ['Зарплата', 'Підробіток', 'Подарунок', 'Інше']
 };
 const CURRENCIES = { PLN: 'zł', USD: '$', EUR: '€', UAH: '₴' };
 const NAMES = { PLN: 'злотий', USD: 'долар', EUR: 'євро', UAH: 'гривня' };
 const ICONS = {
-  'Їжа': '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1-4 4-4 7v3h4"/>',
+  'Продукти': '<path d="M3 4h2.5l2.2 11h10l2.3-8H6.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/>',
+  'Підписки': '<path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4.5V9h4.5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 19.5V15h-4.5"/>',
   'Транспорт': '<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01"/>',
   'Житло': '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',
-  'Зв’язок': '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
   'Здоров’я': '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>',
+  'Кафе': '<path d="M5 9h12v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M9 3v2.5M13 3v2.5"/>',
+  'Техніка': '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/>',
+  'Рідним': '<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 5.3a3 3 0 0 1 0 5.4M17.5 14.2a5.5 5.5 0 0 1 3 4.8"/>',
+  'Подарунки': '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7s0-4 2.5-4S17 7 12 7"/>',
+  'Догляд': '<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 7.8L20 17M8.2 16.2L20 7"/>',
   'Одяг': '<path d="M9 4L3 7l2 4 2-1v10h10V10l2 1 2-4-6-3a3 3 0 0 1-6 0z"/>',
   'Розваги': '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v10"/>',
   'Зарплата': '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   'Підробіток': '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>',
-  'Подарунок': '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7s0-4 2.5-4S17 7 12 7"/>',
   'Інше': '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
   overview: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/>',
   list: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
   months: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+  plans: '<path d="M6 21V4h12l-3 4 3 4H6"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   add: '<path d="M12 5v14M5 12h14"/>'
 };
-const TABS = [['overview', 'Огляд'], ['list', 'Операції'], ['months', 'Місяці']];
+ICONS['Подарунок'] = ICONS['Подарунки'];
+const TABS = [['overview', 'Огляд'], ['list', 'Операції'], ['months', 'Місяці'], ['plans', 'Плани']];
 
 // 2. ДОПОМІЖНІ ФУНКЦІЇ
 const $ = id => document.getElementById(id);
@@ -218,8 +290,11 @@ const monthName = key => upper(keyDate(key).toLocaleDateString('uk-UA', { month:
 const niceDate = d => d.split('-').reverse().join('.');
 const rate = n => n.toFixed(2).replace('.', ',');
 // Гроші рахуємо в грошах (1 zł = 100), щоб не було помилок округлення
-const money = (cents, currency = main) =>
-  new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(cents / 100 || 0).replace('-', '−');
+const formats = {};
+const money = (cents, currency = main) => {
+  formats[currency] ??= new Intl.NumberFormat('uk-UA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' });
+  return formats[currency].format(cents / 100 || 0).replace('-', '−');
+};
 // Розуміє і «25,50», і «120+45»
 function parseAmount(text) {
   const parts = text.replace(/\s/g, '').replace(/,/g, '.').split('+').filter(Boolean);
@@ -232,16 +307,17 @@ function load(key, fallback) {
   if (PREVIEW) return fallback;
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
+const NOT_SAVED = 'Не вдалося зберегти: нема доступу до пам’яті';
 function save(key, value) {
   if (PREVIEW) return true;
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 function sample() {
   const rows = [
-    [1, 'income', 'Зарплата', 480000, ''], [2, 'expense', 'Житло', 140000, 'Оренда'], [3, 'expense', 'Їжа', 21540, 'Biedronka'],
-    [5, 'expense', 'Транспорт', 11000, 'Квиток'], [8, 'expense', 'Їжа', 18725, 'Lidl'], [10, 'expense', 'Зв’язок', 4500, ''],
-    [12, 'income', 'Підробіток', 45000, ''], [14, 'expense', 'Одяг', 23900, 'Куртка'], [17, 'expense', 'Їжа', 26410, ''],
-    [19, 'expense', 'Розваги', 6800, 'Кіно']
+    [1, 'income', 'Зарплата', 480000, ''], [2, 'expense', 'Житло', 140000, 'Оренда'], [3, 'expense', 'Продукти', 21540, 'Biedronka'],
+    [5, 'expense', 'Транспорт', 11000, 'Квиток'], [8, 'expense', 'Продукти', 18725, 'Lidl'], [10, 'expense', 'Підписки', 4500, 'Телефон'],
+    [12, 'income', 'Підробіток', 45000, ''], [14, 'expense', 'Одяг', 23900, 'Куртка'], [17, 'expense', 'Продукти', 26410, ''],
+    [15, 'expense', 'Підписки', 2999, 'Музика'], [19, 'expense', 'Кафе', 6800, 'Піца']
   ];
   const now = monthKey(new Date()), out = [];
   [1, .9, 1.25, .8, 1.1, .95].forEach((k, back) => rows.forEach(([d, type, category, cents, note], i) => {
@@ -251,11 +327,64 @@ function sample() {
   }));
   return out;
 }
+// Категорії, які змінили назву: стара → нова. Старі записи й копії переходять самі
+const RENAMED = { 'Їжа': 'Продукти', 'Зв’язок': 'Підписки' };
+const rename = r => r && Object.hasOwn(RENAMED, r.category) ? { ...r, category: RENAMED[r.category] } : r;
 function readRecords() {
   const list = load('records', []);
-  return Array.isArray(list) ? list : [];
+  return Array.isArray(list) ? list.map(rename) : [];
 }
 let records = PREVIEW ? sample() : readRecords();
+// Щомісячні платежі. next це місяць, коли додати наступний запис
+const goodRule = r => r && Number.isSafeInteger(r.id) && ['expense', 'income'].includes(r.type) && Number.isInteger(r.cents) && r.cents > 0 &&
+  typeof r.category === 'string' && Object.hasOwn(CURRENCIES, r.currency) && Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && /^\d{4}-\d{2}$/.test(r.next);
+const goodGoal = g => g && typeof g.name === 'string' && Number.isInteger(g.cents) && g.cents > 0 &&
+  Number.isInteger(g.saved) && g.saved >= 0 && Object.hasOwn(CURRENCIES, g.currency) ? g : null;
+function readRepeats() {
+  const list = load('repeats', []);
+  return Array.isArray(list) ? list.filter(goodRule) : [];
+}
+let repeats = PREVIEW ? [
+  { id: 1, type: 'expense', category: 'Житло', note: 'Оренда', cents: 140000, currency: 'PLN', day: 2, next: shift(monthKey(new Date()), 1) },
+  { id: 2, type: 'expense', category: 'Підписки', note: 'Музика', cents: 2999, currency: 'PLN', day: 15, next: shift(monthKey(new Date()), new Date().getDate() < 15 ? 0 : 1) }
+] : readRepeats();
+let goal = PREVIEW ? { name: 'Відпустка', cents: 300000, saved: 105000, currency: 'PLN' } : goodGoal(load('goal', null));
+// Зупинений платіж не стираємо, а позначаємо: інакше стара копія знову його увімкнула б
+const active = () => repeats.filter(x => !x.stopped);
+let added = [];                      // що програма щойно додала сама
+
+function dueDate(rule, key) {
+  const [y, m] = key.split('-').map(Number);
+  return key + '-' + pad(Math.min(rule.day, new Date(y, m, 0).getDate()));   // 31 число в короткому місяці це останній день
+}
+// Додає всі щомісячні записи, для яких уже настав день
+function applyRepeats() {
+  const today = dayKey(new Date()), rules = PREVIEW ? repeats : readRepeats(), list = PREVIEW ? records : readRecords();
+  const have = new Set(list.map(r => r.id)), fresh = [];
+  const next = rules.map(rule => {
+    if (rule.stopped) return rule;
+    rule = { ...rule };
+    while (dueDate(rule, rule.next) <= today) {
+      const [y, m] = rule.next.split('-').map(Number);
+      // Номер залежить від місяця, тому той самий платіж не додасться двічі
+      const id = rule.id * 1000 + (y - 2020) * 12 + m;
+      if (!have.has(id)) fresh.push({ id, type: rule.type, cents: rule.cents, currency: rule.currency, category: rule.category, note: rule.note || '', date: dueDate(rule, rule.next), repeat: rule.id });
+      rule.next = shift(rule.next, 1);
+    }
+    return rule;
+  });
+  if (fresh.length && !save('records', [...list, ...fresh])) return;
+  if (JSON.stringify(next) !== JSON.stringify(rules)) save('repeats', next);
+  records = [...list, ...fresh];
+  repeats = next;
+  if (fresh.length) added = fresh;
+}
+function changeRepeats(change) {
+  const list = change(PREVIEW ? repeats : readRepeats());
+  if (!save('repeats', list)) return false;
+  repeats = list;
+  return true;
+}
 let rates = PREVIEW ? { USD: 4.05, EUR: 4.4, UAH: 0.09, date: '', sample: true } : load('rates', null);
 let main = load('main', 'PLN');      // основна валюта
 let choosing = false;                // чи відкритий вибір валюти
@@ -298,7 +427,7 @@ function rateLine(code) {
 function ratesCard() {
   if (!rates) return el('div', 'card muted', 'Курсу ще нема. Підключи інтернет і відкрий програму знову.');
   const codes = Object.keys(CURRENCIES).filter(price);
-  const pick = el('button', 'pick', `Основна: ${CURRENCIES[main]} ${choosing ? '▴' : '▾'}`);
+  const pick = el('button', 'pick', `Основна: ${CURRENCIES[main]}`, icon(choosing ? 'up' : 'down'));
   pick.setAttribute('aria-expanded', choosing);
   pick.onclick = () => { choosing = !choosing; render(); };
   return el('div', 'card rates num',
@@ -314,19 +443,43 @@ function ratesCard() {
     })) : null);
 }
 function line(name, color, value) {
-  const label = el('span', color ? 'key' : 'muted', name);
+  const label = el('span', 'key', name);
   if (color) label.style.setProperty('--c', `var(--${color})`);
   return el('div', 'row', label, el('span', 'num', value));
 }
 
 // 5. ЕКРАНИ
 function monthSwitch() {
-  const prev = el('button', '', '‹'), next = el('button', '', '›');
+  const prev = el('button', '', icon('left')), next = el('button', '', icon('right'));
   prev.setAttribute('aria-label', 'Попередній місяць');
   next.setAttribute('aria-label', 'Наступний місяць');
   prev.onclick = () => { month = shift(month, -1); render(); };
   next.onclick = () => { month = shift(month, 1); render(); };
   return el('div', 'month', prev, el('strong', '', monthName(month)), next);
+}
+// Велика сума: цілі яскраві, копійки й валюта тихіші
+function bigMoney(cents, currency = main) {
+  const text = money(cents, currency), cut = text.lastIndexOf(',');
+  return el('div', 'big num', text.slice(0, cut), el('span', '', text.slice(cut)));
+}
+// Стрічка днів місяця: коли саме йшли гроші
+function dayStrip(list, d) {
+  const byDay = Array(d.all).fill(0);
+  list.filter(r => r.type === 'expense').forEach(r => byDay[Number(r.date.slice(8)) - 1] += value(r));
+  const sorted = byDay.filter(Boolean).sort((a, b) => b - a);
+  if (!sorted.length) return null;
+  // Один чи два дні набагато більші за решту (оренда, техніка) обрізаємо, інакше решти не видно
+  const cut = [0, 1].find(i => sorted.length > i + 2 && sorted[i] > sorted[i + 1] * 2.5);
+  const top = cut === undefined ? sorted[0] : sorted[cut + 1];
+  const strip = el('div', 'days', ...byDay.map((sum, i) => {
+    const bar = el('i', d.current && i + 1 === d.passed ? 'today' : sum ? 'paid' : '');
+    if (sum > top) bar.classList.add('cut');
+    bar.style.height = Math.min(100, sum / top * (cut === undefined ? 100 : 72)) + '%';
+    return bar;
+  }));
+  strip.setAttribute('role', 'img');
+  strip.setAttribute('aria-label', `Витрати по днях. Найбільше ${byDay.indexOf(sorted[0]) + 1} числа: ${money(sorted[0])}`);
+  return el('div', '', strip, el('div', 'scale num', el('span', '', '1'), el('span', '', 'Витрати по днях'), el('span', '', String(d.all))));
 }
 const empty = () => el('div', 'card muted', 'У цьому місяці ще нема записів. Натисни плюс, щоб додати.');
 
@@ -342,7 +495,7 @@ function spent(t) {
   if (!t.income) return null;
   const percent = Math.round(t.expense / t.income * 100), bar = el('i');
   bar.style.width = Math.min(100, t.expense / t.income * 100) + '%';
-  return el('div', '', el('div', 'meter', bar), el('div', '', `Витрачено ${percent}% доходу`));
+  return el('div', '', el('div', 'meter', bar), el('div', 'muted', `Витрачено ${percent}% доходу`));
 }
 
 function summary(list, t, d) {
@@ -351,24 +504,58 @@ function summary(list, t, d) {
   const top = list.filter(r => r.type === 'expense').sort((a, b) => value(b) - value(a))[0];
   const before = totals(ofMonth(shift(month, -1))).expense;
   return el('div', 'card facts', el('h2', '', d.current ? 'Підсумок на зараз' : 'Підсумок місяця'),
-    t.expense ? fact('Витрати на день у середньому', money(Math.round(t.expense / d.passed))) : null,
+    t.expense ? fact('У середньому на день', money(Math.round(t.expense / d.passed))) : null,
     top ? fact('Найбільша витрата', money(value(top)), (top.note || top.category) + ' · ' +
       keyDate(top.date).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })) : null,
     before ? fact('Минулого місяця витрачено', money(before)) : null,
     fact('Операцій за місяць', String(list.length)));
 }
 
+function side(name, color, cents) {
+  const label = el('span', 'key', name);
+  label.style.setProperty('--c', `var(--${color})`);
+  return el('div', '', label, el('b', '', money(cents)));
+}
+
+// Нагадування: раз на 3 місяці зберегти копію
+let hideReminder = false;           // тільки для пробного режиму
+function reminder() {
+  const today = dayKey(new Date());
+  let start = load('backupDate', '');
+  if (!start && !PREVIEW) {
+    start = load('firstUse', '');
+    if (!start) save('firstUse', start = today);
+  }
+  const [y, m, d] = (start || today).split('-').map(Number);
+  const last = new Date(y, m + 3, 0).getDate();
+  const due = dayKey(new Date(y, m + 2, Math.min(d, last)));
+  const waits = !PREVIEW && (today < due || today < load('backupLater', ''));
+  if ((PREVIEW && hideReminder) || waits || !records.length || month !== monthKey(new Date())) return null;
+  const make = el('button', '', 'Зберегти копію'), later = el('button', '', 'Пізніше');
+  make.onclick = () => { hideReminder = true; saveBackup(); };
+  later.onclick = () => {
+    const week = new Date();
+    week.setDate(week.getDate() + 7);
+    save('backupLater', dayKey(week));
+    hideReminder = true;
+    render();
+  };
+  return el('div', 'remind', el('div', '', 'Час зберегти копію записів'),
+    el('div', 'muted', 'Минуло 3 місяці. Збережи файл і поклади його на Google Диск: якщо телефон зламається, записи не пропадуть.'), el('div', 'copy', make, later));
+}
+
 function overview() {
   const list = ofMonth(month), t = totals(list), d = days();
-  const out = [monthSwitch(),
+  const out = [monthSwitch(), reminder(),
     el('div', 'card',
-      el('div', 'top', el('span', 'muted', 'Залишилось'), el('span', 'badge num',
+      el('div', 'top', el('span', 'muted', 'Залишилось'), el('span', 'muted num',
         d.current ? `День ${d.passed} із ${d.all}` : d.future ? 'Майбутній місяць' : 'Місяць завершено')),
-      el('div', 'big num', money(t.left)),
+      bigMoney(t.left),
       el('div', 'muted num', foreign(t.left)),
-      el('div', '', line('Заробив', 'plus', money(t.income)), line('Витратив', 'minus', money(t.expense))),
+      dayStrip(list, d),
+      el('div', 'pairs num', side('Заробив', 'plus', t.income), side('Витратив', 'minus', t.expense)),
       spent(t)),
-    ratesCard()];
+    ratesCard()].filter(Boolean);
   const by = {};
   list.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + value(r));
   const cats = Object.entries(by).sort((a, b) => b[1] - a[1]);
@@ -379,6 +566,41 @@ function overview() {
   })));
   out.push(list.length ? summary(list, t, d) : empty());
   return out;
+}
+
+// Плани: ціль і щомісячні платежі
+function plans() {
+  const link = (text, action) => { const b = el('button', 'link', text); b.onclick = action; return b; };
+  let goalCard;
+  if (goal) {
+    const percent = Math.floor(goal.saved / goal.cents * 100), left = goal.cents - goal.saved, bar = el('i');
+    bar.style.width = Math.min(100, percent) + '%';
+    const put = el('button', '', 'Відкласти'), take = el('button', '', 'Забрати');
+    put.onclick = () => openGoal('put');
+    take.onclick = () => openGoal('take');
+    take.disabled = !goal.saved;
+    if (!goal.saved) take.style.opacity = .5;
+    goalCard = el('div', 'card', el('div', 'top', el('h2', '', goal.name), link('Змінити', () => openGoal('edit'))),
+      bigMoney(goal.saved, goal.currency), el('div', 'muted num', 'із ' + money(goal.cents, goal.currency)),
+      el('div', 'meter goal', bar),
+      el('div', 'muted num', left > 0 ? `Зібрано ${percent}%, ще треба ${money(left, goal.currency)}` : 'Мети досягнуто'),
+      el('div', 'copy', put, take));
+  } else {
+    const make = el('button', 'save', 'Поставити ціль');
+    make.onclick = () => openGoal('edit');
+    goalCard = el('div', 'card', el('h2', '', 'Ціль'), el('div', 'muted', 'Збираєш на щось? Тут буде видно, скільки вже є і скільки ще треба.'), make);
+  }
+  const sorted = active().sort((a, b) => dueDate(a, a.next).localeCompare(dueDate(b, b.next)));
+  const total = active().filter(x => x.type === 'expense').reduce((sum, x) => sum + value(x), 0);
+  return [goalCard, el('div', 'card', el('div', 'top', el('h2', '', 'Щомісяця'), link('Додати', () => openForm(null, null, true))),
+    total ? el('div', 'muted num', 'Витрат разом: ' + money(total)) : null,
+    sorted.length ? null : el('div', 'muted', 'Підписки, оренда чи зарплата. Вносиш один раз, а далі програма додає запис сама.'),
+    ...sorted.map(rule => {
+      const when = keyDate(dueDate(rule, rule.next)).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
+      const b = el('button', 'item', icon(rule.category), el('span', '', rule.note || rule.category, el('small', '', 'Наступний ' + when)), signed(rule));
+      b.onclick = () => openForm(null, rule);
+      return b;
+    }))];
 }
 
 // Вкладки категорій: тільки ті, що мають записи в цьому місяці
@@ -416,7 +638,7 @@ function operations() {
   if (!ofMonth(month).length) return [monthSwitch(), empty()];
   const all = ofMonth(month).filter(r => !kind || r.type === kind);
   if (!all.length) return [monthSwitch(), kindSwitch(), el('div', 'card muted',
-    kind === 'income' ? 'У цьому місяці ще нема доходів.' : 'У цьому місяці ще нема витрат.')];
+    kind === 'income' ? 'У цьому місяці ще нема доходів' : 'У цьому місяці ще нема витрат')];
   const tabs = categoryTabs(all);
   const list = all.filter(r => !filter || r.category === filter)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -425,14 +647,14 @@ function operations() {
     t.income ? line('Заробив', 'plus', money(t.income)) : null,
     t.expense ? line('Витратив', 'minus', money(t.expense)) : null);
   const card = el('div', 'card');
-  card.style.paddingTop = '4px';
+  card.style.cssText = 'padding-top:0;border-top:0';
   let day = '';
   list.forEach(r => {
     if (r.date !== day) {
       day = r.date;
       card.append(el('div', 'day', upper(keyDate(day).toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' }))));
     }
-    const b = el('button', 'item', icon(r.category), el('span', '', r.category, r.note ? el('small', '', r.note) : null), signed(r));
+    const b = el('button', 'item', icon(r.category), el('span', '', r.category, r.note || r.repeat ? el('small', '', [r.note, r.repeat && 'щомісяця'].filter(Boolean).join(' · ')) : null), signed(r));
     b.onclick = () => openForm(r);
     card.append(b);
   });
@@ -471,23 +693,109 @@ function months() {
     ? ` · заощаджено ${Math.round(m.left / m.income * 100)}%`
     : ` · витрачено на ${Math.round(-m.left / m.income * 100)}% більше, ніж зароблено`;
   return [
-    el('div', 'card', el('div', 'muted', 'Залишилось за весь час'), el('div', 'big num', money(all.left)),
+    el('div', 'card', el('div', 'muted', 'Залишилось за весь час'), bigMoney(all.left),
       el('div', 'muted num', foreign(all.left)),
-      line('Заробив', 'plus', money(all.income)), line('Витратив', 'minus', money(all.expense))),
+      el('div', 'pairs num', side('Заробив', 'plus', all.income), side('Витратив', 'minus', all.expense))),
     el('div', 'card', el('h2', '', 'Останні 6 місяців'), chart,
       el('div', 'picked', el('div', 'muted', monthName(p.key)), line('Заробив', 'plus', money(p.income)),
         line('Витратив', 'minus', money(p.expense)), line('Залишилось', '', money(p.left)))),
-    rows.length ? el('div', 'card', el('h2', '', 'Усі місяці'), ...rows.map(m => {
+    rows.length ? el('div', 'card all', el('h2', '', 'Усі місяці'), ...rows.map(m => {
       const b = el('button', 'mcard',
         el('div', 'row', el('strong', '', monthName(m.key)), el('span', 'sign num', (m.left > 0 ? '+' : '') + money(m.left))),
         hbar('+', m.income, 'plus'), hbar('−', m.expense, 'minus'),
-        el('div', 'muted', 'Записів: ' + m.count + saved(m)));
+        el('div', 'muted', 'Операцій: ' + m.count + saved(m)));
       b.onclick = () => { month = m.key; go('overview'); };
       return b;
     })) : null,
     backupCard()
   ].filter(Boolean);
 }
+
+// ГОРТАННЯ МІСЯЦІВ ПАЛЬЦЕМ в огляді: вліво наступний, вправо попередній
+const pageWidth = () => document.documentElement.clientWidth;
+let drag = null, swiped = false, settling = null;
+function showSides() {
+  const now = month;
+  sides = [-1, 1].map(n => {
+    month = shift(now, n);
+    const side = el('div', 'side', ...buildView());
+    side.inert = true;
+    side.style.transform = `translateX(${n * pageWidth()}px)`;
+    return side;
+  });
+  month = now;
+  $('screen').append(...sides);
+  $('screen').classList.add('moving');
+}
+function hideSides() {
+  sides.forEach(side => side.remove());
+  sides = [];
+  $('screen').style.transform = '';
+  $('screen').classList.remove('moving');
+}
+// Доводить сторінку до місця з тією швидкістю, з якою її відпустив палець
+function settle(from, step, speed) {
+  const to = -step * pageWidth(), way = Math.abs(to - from);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const time = calm ? 0 : Math.min(420, Math.max(220, way / Math.max(speed, .1) * 1.6));
+  const move = $('screen').animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
+    { duration: time, easing: 'cubic-bezier(.22, .8, .3, 1)', fill: 'forwards' });
+  const done = () => {
+    if (settling !== done) return;
+    settling = null;
+    hideSides();
+    if (step) { month = shift(month, step); render(); }
+    move.cancel();
+  };
+  settling = done;
+  move.onfinish = done;
+}
+// Якщо торкнувся ще раз, поки сторінка їде, одразу завершуємо рух
+function stopSwipe() {
+  if (settling) settling();
+  if (drag && drag.active) hideSides();
+  drag = null;
+}
+function endDrag(e, cancelled) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { dx, active, trail } = drag;
+  drag = null;
+  if (!active) return;
+  // Швидкість за останні 100 мс, у пікселях за мілісекунду
+  const recent = trail.filter(p => e.timeStamp - p.t < 100), first = recent[0];
+  const speed = first && e.timeStamp > first.t ? (dx - first.dx) / (e.timeStamp - first.t) : 0;
+  const aim = dx + speed * 180;
+  const step = cancelled || Math.abs(aim) < pageWidth() * .28 || Math.sign(aim) !== Math.sign(dx) ? 0 : dx < 0 ? 1 : -1;
+  settle(dx, step, Math.abs(speed));
+}
+$('pager').addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;
+  // Дуже швидке гортання підряд: сторінка щойно змінилась, тому тримаємо палець за весь екран
+  if (settling) $('pager').setPointerCapture(e.pointerId);
+  stopSwipe();
+  swiped = false;
+  if (tab !== 'overview' || e.pointerType === 'mouse') return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, active: false, trail: [] };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.active) {
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    drag.active = swiped = true;
+    drag.x = e.clientX;                // починаємо з нуля, щоб сторінка не стрибнула
+    showSides();
+    return;
+  }
+  drag.dx = dx;
+  drag.trail.push({ t: e.timeStamp, dx });
+  if (drag.trail.length > 20) drag.trail.shift();
+  $('screen').style.transform = `translateX(${dx}px)`;
+});
+addEventListener('pointerup', e => endDrag(e, false));
+addEventListener('pointercancel', e => endDrag(e, true));
+// Після гортання не натискаємо кнопку, що опинилася під пальцем
+$('pager').addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
 
 // 6. КОПІЯ ЗАПИСІВ У ФАЙЛ
 let backupNote = '';
@@ -505,8 +813,9 @@ function backupCard() {
     el('div', 'copy', make, restore), backupNote ? note : null);
 }
 async function saveBackup() {
+  if (PREVIEW) { backupNote = 'У пробі файл не створюється'; render(); return; }
   const name = 'vytraty-' + dayKey(new Date()) + '.json';
-  const file = new File([JSON.stringify({ app: 'vytraty', records }, null, 1)], name, { type: 'application/json' });
+  const file = new File([JSON.stringify({ app: 'vytraty', records, repeats, goal }, null, 1)], name, { type: 'application/json' });
   const share = /iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] });
   if (share) {
     // На айфоні відкриється меню, там треба вибрати «Зберегти у Файли»
@@ -521,7 +830,7 @@ async function saveBackup() {
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
   save('backupDate', dayKey(new Date()));
-  backupNote = 'Файл ' + name + (share ? ' передано.' : ' шукай у «Завантаженнях».');
+  backupNote = 'Файл ' + name + (share ? ' передано' : ' шукай у «Завантаженнях»');
   render();
 }
 // Чи запис справжній, а не зіпсований
@@ -535,24 +844,43 @@ async function restoreBackup(file) {
     // Додаємо тільки ті записи, яких нема. Теперішні не чіпаємо
     if (!PREVIEW) records = readRecords();
     const have = new Set(records.map(r => r.id));
-    const fresh = data.records.filter(r => !have.has(r.id) && have.add(r.id));
+    const fresh = data.records.filter(r => !have.has(r.id) && have.add(r.id)).map(rename);
     const list = [...records, ...fresh];
-    if (!save('records', list)) backupNote = 'Не вдалося зберегти: нема доступу до пам’яті.';
+    if (!save('records', list)) backupNote = NOT_SAVED;
     else {
       records = list;
-      backupNote = fresh.length ? 'Готово. Відновлено записів: ' + fresh.length : 'Усі записи з цього файлу вже є.';
+      const known = new Set(repeats.map(r => r.id));
+      const rules = Array.isArray(data.repeats) ? data.repeats.filter(r => goodRule(r) && !known.has(r.id)) : [];
+      if (rules.length) changeRepeats(now => [...now, ...rules]);
+      if (!goal && goodGoal(data.goal) && save('goal', data.goal)) goal = data.goal;
+      applyRepeats();
+      backupNote = fresh.length ? `Готово. Відновлено записів: ${fresh.length}.` : rules.length ? 'Готово. Відновлено щомісячні платежі.' : 'Усі записи з цього файлу вже є';
     }
   } catch { backupNote = 'Це не файл копії або він пошкоджений. Твої записи не змінились.'; }
   render();
 }
 $('file').onchange = () => { if ($('file').files[0]) restoreBackup($('file').files[0]); $('file').value = ''; };
 
-function render() {
-  const view = { overview, list: operations, months }[tab]();
+let sides = [];                      // сусідні місяці під час гортання
+function buildView() {
+  const view = { overview, list: operations, months, plans }[tab]();
   const lost = records.filter(r => !price(currencyOf(r))).length;
   if (lost) view.unshift(el('div', 'card', `Нема курсу валют, тому в підсумок не враховано записів: ${lost}. Підключи інтернет.`));
-  if (PREVIEW) view.unshift(el('div', 'muted note', 'Це проба: записи вигадані й не зберігаються'));
-  $('screen').replaceChildren(...view);
+  if (added.length && tab === 'overview') view.unshift(el('div', 'remind num', 'Додано автоматично: ' +
+    added.map(r => `${r.note || r.category}, ${money(r.cents, currencyOf(r))}`).join('; ')));
+  if (backupNote && tab === 'overview') view.unshift(el('div', 'remind', backupNote));
+  if (PREVIEW) {
+    const logo = el('img');
+    logo.src = document.querySelector('link[rel=icon]').href;
+    logo.alt = 'Новий ярлик';
+    view.unshift(el('div', 'muted note', logo, el('span', '', 'Витрати', el('br'), 'Це проба: записи вигадані й не зберігаються')));
+  }
+  return view;
+}
+function render() {
+  const view = buildView();
+  $('pager').classList.toggle('swipe', tab === 'overview');
+  $('screen').replaceChildren(...view, ...sides);
   $('tabs').replaceChildren(...TABS.map(([id, name]) => {
     const b = el('button', '', icon(id), name);
     if (id === tab) b.setAttribute('aria-current', 'page');
@@ -560,10 +888,12 @@ function render() {
     return b;
   }));
 }
-function go(id) { tab = id; backupNote = ''; render(); scrollTo(0, 0); }
+function go(id) { stopSwipe(); if (tab === 'overview') added = []; tab = id; backupNote = ''; render(); scrollTo(0, 0); }
 
 // 7. ДОДАТИ АБО ЗМІНИТИ ЗАПИС
 let type = 'expense', category = '', editing = null, formCurrency = 'PLN';
+let rule = null, repeatOn = false;   // щомісячний платіж, який змінюємо, і перемикач
+function setRepeat(on) { repeatOn = on; $('repeat').setAttribute('aria-checked', on); }
 function setType(value) {
   type = value;
   document.querySelectorAll('[data-type]').forEach(b => b.setAttribute('aria-pressed', b.dataset.type === type));
@@ -586,28 +916,36 @@ function hint() {
   const together = $('amount').value.includes('+') ? 'Разом ' + money(cents, formCurrency) : '';
   $('hint').textContent = cents ? [together, other].filter(Boolean).join('  ·  ') : '';
 }
-function openForm(record) {
-  editing = record || null;
-  formCurrency = editing ? currencyOf(editing) : main;
-  $('currency').textContent = CURRENCIES[formCurrency];
-  $('formTitle').textContent = editing ? 'Змінити запис' : 'Новий запис';
-  setType(editing ? editing.type : 'expense');
-  if (editing) setCategory(editing.category);
-  $('amount').value = editing ? String(editing.cents / 100).replace('.', ',') : '';
-  $('date').value = editing ? editing.date : dayKey(new Date());
-  $('note').value = editing ? editing.note || '' : '';
-  $('del').hidden = !editing;
-  $('del').textContent = 'Видалити';
-  hint();
-  $('sheet').hidden = false;
+function openSheet(id) {
+  $(id).hidden = false;
   if (history.state !== 'form') history.pushState('form', '');
   document.body.classList.add('locked');
-  if (!editing) $('amount').focus();
 }
-function hideForm() { $('sheet').hidden = true; document.body.classList.remove('locked'); }
+// record: змінити запис, monthly: змінити щомісячний платіж, repeat: новий одразу з повтором
+function openForm(record, monthly, repeat) {
+  editing = record || null;
+  rule = monthly || null;
+  const from = editing || rule;
+  formCurrency = from ? currencyOf(from) : main;
+  $('currency').textContent = CURRENCIES[formCurrency];
+  $('formTitle').textContent = rule ? 'Щомісячний платіж' : editing ? 'Змінити запис' : repeat ? 'Новий щомісячний платіж' : 'Новий запис';
+  setType(from ? from.type : 'expense');
+  if (from) setCategory(from.category);
+  $('amount').value = from ? String(from.cents / 100).replace('.', ',') : '';
+  $('date').value = rule ? dueDate(rule, rule.next) : editing ? editing.date : dayKey(new Date());
+  $('note').value = from ? from.note || '' : '';
+  setRepeat(!!repeat);
+  $('repeat').hidden = !!rule || !!(editing && active().some(x => x.id === editing.repeat));
+  $('del').hidden = !from;
+  $('del').textContent = rule ? 'Більше не повторювати' : 'Видалити';
+  hint();
+  openSheet('sheet');
+  if (!from) $('amount').focus();
+}
+function hideForm() { $('sheet').hidden = $('goalSheet').hidden = true; document.body.classList.remove('locked'); }
 // Кнопка «Назад» на телефоні закриває введення, а не всю програму
 function closeForm() {
-  if ($('sheet').hidden) return;
+  if ($('sheet').hidden && $('goalSheet').hidden) return;
   hideForm();
   if (history.state === 'form') history.back();
 }
@@ -615,14 +953,17 @@ window.onpopstate = () => { if (history.state === 'form') history.back(); else h
 // change отримує найсвіжіші записи: програма може бути відкрита ще й в іншому вікні
 function store(change) {
   const list = change(PREVIEW ? records : readRecords());
-  if (!save('records', list)) { $('error').textContent = 'Не вдалося зберегти: нема доступу до пам’яті.'; return; }
+  if (!save('records', list)) { $('error').textContent = NOT_SAVED; return; }
   records = list;
   closeForm();
   render();
 }
 document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => setType(b.dataset.type));
 $('add').append(icon('add'));
+$('close').append(icon('close'));
+$('plus').append(icon('add'));
 $('add').onclick = () => openForm();
+$('repeat').onclick = () => setRepeat(!repeatOn);
 $('close').onclick = closeForm;
 $('sheet').onclick = e => { if (e.target === $('sheet')) closeForm(); };
 document.onkeydown = e => { if (e.key === 'Escape') closeForm(); };
@@ -632,7 +973,14 @@ $('plus').onclick = () => {
   $('amount').focus();
 };
 $('del').onclick = () => {
-  if ($('del').textContent === 'Видалити') { $('del').textContent = 'Точно видалити?'; return; }
+  const sure = rule ? 'Точно зупинити?' : 'Точно видалити?';
+  if ($('del').textContent !== sure) { $('del').textContent = sure; return; }
+  if (rule) {
+    if (!changeRepeats(list => list.map(x => x.id === rule.id ? { ...x, stopped: true } : x))) { $('error').textContent = NOT_SAVED; return; }
+    closeForm();
+    render();
+    return;
+  }
   store(list => list.filter(r => r.id !== editing.id));
 };
 $('form').onsubmit = e => {
@@ -641,9 +989,80 @@ $('form').onsubmit = e => {
   if (!cents) { $('error').textContent = 'Введи суму, наприклад 25,50'; return; }
   if (!category) { $('error').textContent = 'Вибери категорію'; return; }
   if (!date) { $('error').textContent = 'Вибери дату'; return; }
-  const record = { id: editing ? editing.id : Date.now(), type, cents, currency: formCurrency, category, date, note: $('note').value.trim() };
+  const note = $('note').value.trim(), today = dayKey(new Date()), day = Number(date.slice(8));
+  const failed = () => $('error').textContent = NOT_SAVED;
+  if (rule) {
+    if (date <= today) { $('error').textContent = 'Наступний платіж має бути пізніше, ніж сьогодні'; return; }
+    if (records.some(x => x.repeat === rule.id && x.date.startsWith(date.slice(0, 7)))) {
+      $('error').textContent = 'За цей місяць платіж уже додано. Вибери дату з наступного місяця.';
+      return;
+    }
+    // Якщо платіж 31 числа, а в цьому місяці менше днів, 31 число не губиться
+    const same = date === dueDate(rule, rule.next);
+    const changed = { ...rule, type, cents, category, note, day: same ? rule.day : day, next: date.slice(0, 7) };
+    if (!changeRepeats(list => [...list.filter(x => x.id !== rule.id), changed])) return failed();
+    closeForm();
+    render();
+    return;
+  }
+  const record = { ...editing, id: editing ? editing.id : Date.now(), type, cents, currency: formCurrency, category, date, note };
+  if (repeatOn) {
+    const made = { id: Date.now(), type, cents, currency: formCurrency, category, note, day, next: date.slice(0, 7) };
+    // Майбутня дата: запис з'явиться сам того дня. Інакше повторюємо з найближчого наступного разу
+    const later = date > today && !editing;
+    if (!later) do made.next = shift(made.next, 1); while (dueDate(made, made.next) <= today);
+    if (!changeRepeats(list => [...list, made])) return failed();
+    if (later) { closeForm(); go('plans'); return; }
+    record.repeat = made.id;
+  }
   month = date.slice(0, 7);
   store(list => [...list.filter(r => r.id !== record.id), record]);
+};
+
+// ЦІЛЬ ЗАОЩАДЖЕННЯ. way: edit змінити, put відкласти, take забрати
+let way = 'edit';
+function openGoal(kindOf) {
+  way = kindOf;
+  const edit = way === 'edit';
+  $('goalTitle').textContent = edit ? (goal ? 'Змінити ціль' : 'Нова ціль') : goal.name;
+  $('goalWays').hidden = edit;
+  document.querySelectorAll('[data-way]').forEach(b => b.setAttribute('aria-pressed', b.dataset.way === way));
+  $('goalName').hidden = !edit;
+  $('goalName').value = goal ? goal.name : '';
+  $('goalAmount').value = edit && goal ? String(goal.cents / 100).replace('.', ',') : '';
+  $('goalCurrency').textContent = CURRENCIES[goal ? goal.currency : main];
+  $('goalHint').textContent = edit ? 'Скільки всього треба' : 'Уже відкладено ' + money(goal.saved, goal.currency);
+  $('goalError').textContent = '';
+  $('goalDel').hidden = !edit || !goal;
+  $('goalDel').textContent = 'Видалити ціль';
+  openSheet('goalSheet');
+  (edit && !goal ? $('goalName') : $('goalAmount')).focus();
+}
+function saveGoal(value) {
+  if (!save('goal', value)) { $('goalError').textContent = NOT_SAVED; return; }
+  goal = value;
+  closeForm();
+  render();
+}
+$('goalClose').append(icon('close'));
+$('goalClose').onclick = closeForm;
+$('goalSheet').onclick = e => { if (e.target === $('goalSheet')) closeForm(); };
+document.querySelectorAll('[data-way]').forEach(b => b.onclick = () => { const typed = $('goalAmount').value; openGoal(b.dataset.way); $('goalAmount').value = typed; });
+$('goalDel').onclick = () => {
+  if ($('goalDel').textContent === 'Видалити ціль') { $('goalDel').textContent = 'Точно видалити?'; return; }
+  saveGoal(null);
+};
+$('goalForm').onsubmit = e => {
+  e.preventDefault();
+  if (!PREVIEW) goal = goodGoal(load('goal', null));
+  const cents = parseAmount($('goalAmount').value), name = $('goalName').value.trim();
+  const fail = text => $('goalError').textContent = text;
+  if (way === 'edit' && !name) return fail('Напиши, на що збираєш');
+  if (!cents) return fail('Введи суму, наприклад 500');
+  if (way === 'edit') return saveGoal({ name, cents, saved: goal ? goal.saved : 0, currency: goal ? goal.currency : main });
+  if (!goal) return closeForm();
+  if (way === 'take' && cents > goal.saved) return fail('Відкладено менше: ' + money(goal.saved, goal.currency));
+  saveGoal({ ...goal, saved: goal.saved + (way === 'put' ? cents : -cents) });
 };
 
 // 8. КУРС ВАЛЮТ з Національного банку Польщі
@@ -660,13 +1079,23 @@ async function updateRates() {
   } catch { /* нема інтернету: лишається старий курс */ }
 }
 
+// Повернувся до програми вже в новому місяці: показуємо його
+let lastSeen = monthKey(new Date());
+function followMonth() {
+  const now = monthKey(new Date());
+  if (now !== lastSeen && month === lastSeen) month = now;
+  if (now !== lastSeen && picked === lastSeen) picked = now;
+  lastSeen = now;
+}
 // Повернувся до програми: беремо свіжі записи й курс
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  if (!PREVIEW) { records = readRecords(); render(); }
+  followMonth();
+  if (!PREVIEW) { goal = goodGoal(load('goal', null)); applyRepeats(); render(); }
   updateRates();
 });
 pickMain();
+applyRepeats();
 render();
 updateRates();
 
