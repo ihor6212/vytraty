@@ -22,6 +22,9 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
   body.locked { overflow: hidden; }
+  /* Текст не виділяється, щоб Chrome не відкривав пошук. У полях вводу виділяти можна */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input { -webkit-user-select: text; user-select: text; }
   button, input { font: inherit; color: inherit; min-height: 48px; }
   button { cursor: pointer; border: 0; border-radius: 12px; background: transparent; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
